@@ -101,6 +101,14 @@ describe("option builders (no models)", () => {
     });
   });
 
+  test("--pages is a comma-separated list of page numbers", () => {
+    expect(buildPdfOptions({ pages: "3, 1" }).pages).toEqual([3, 1]);
+    expect(buildPdfOptions({}).pages).toBeUndefined();
+    for (const bad of ["", "1,,2", "0", "1.5", "two"]) {
+      expect(() => buildPdfOptions({ pages: bad })).toThrow("--pages must be page numbers from 1");
+    }
+  });
+
   test("bad flag values are usage errors", () => {
     expect(() => buildIndraOptions({ engine: "gpu" })).toThrow("--engine must be one of");
     expect(() => buildPdfOptions({ dpi: "-1" })).toThrow("--dpi must be a non-negative number");
