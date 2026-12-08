@@ -79,14 +79,10 @@ describe("convertPdf with a page list", () => {
   const three = pdf("three-pages.pdf");
   const texts = (pages: { text: string }[]): string[] => pages.map((p) => p.text.trim());
 
-  test("countPdfPages counts the pages", async () => {
-    expect(await countPdfPages(three)).toBe(3);
-  });
-
-  test("renders only the listed pages, in the order given, with their numbers", async () => {
+  /** The real pdfium module, with FPDF_LoadPage recording the pages it loads. */
+  async function recording(): Promise<{ pdfium: WrappedPdfiumModule; loaded: number[] }> {
     const real = await loadPdfium();
     const loaded: number[] = [];
-    // The real module with FPDF_LoadPage recording the pages pdfium loads.
     const pdfium: WrappedPdfiumModule = {
       ...real,
       FPDF_LoadPage: (doc, index) => {
@@ -94,6 +90,15 @@ describe("convertPdf with a page list", () => {
         return real.FPDF_LoadPage(doc, index);
       },
     };
+    return { pdfium, loaded };
+  }
+
+  test("countPdfPages counts the pages", async () => {
+    expect(await countPdfPages(three)).toBe(3);
+  });
+
+  test("renders only the listed pages, in the order given, with their numbers", async () => {
+    const { pdfium, loaded } = await recording();
     const pages = await convertPdf(service, three, { pages: [3, 1], mode: "text", pdfium });
     expect(loaded).toEqual([2, 0]);
     expect(pages.map((p) => p.pageNumber)).toEqual([3, 1]);
@@ -111,13 +116,18 @@ describe("convertPdf with a page list", () => {
     expect(await convertPdf(service, three, { pages: [] })).toEqual([]);
   });
 
-  test("a list that does not fit the PDF throws before any page is read", async () => {
-    await expect(convertPdf(service, three, { pages: [4] })).rejects.toThrow(
+  test("a list that does not fit the PDF, or a bad maxPages, throws before any page is read", async () => {
+    const { pdfium, loaded } = await recording();
+    await expect(convertPdf(service, three, { pages: [1, 4], pdfium })).rejects.toThrow(
       "pages must be whole numbers from 1 to 3, got 4"
     );
-    await expect(convertPdf(service, three, { pages: [1.5] })).rejects.toThrow("got 1.5");
-    await expect(convertPdf(service, three, { pages: [2, 2] })).rejects.toThrow(
+    await expect(convertPdf(service, three, { pages: [1.5], pdfium })).rejects.toThrow("got 1.5");
+    await expect(convertPdf(service, three, { pages: [2, 2], pdfium })).rejects.toThrow(
       "pages lists page 2 more than once"
     );
+    await expect(convertPdf(service, three, { maxPages: -1, pdfium })).rejects.toThrow(
+      "maxPages must be a whole number from 0, got -1"
+    );
+    expect(loaded).toEqual([]);
   });
 });
