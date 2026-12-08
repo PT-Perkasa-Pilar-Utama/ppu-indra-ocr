@@ -289,6 +289,22 @@ def locked_pdf(path: Path) -> None:
     c.save()
 
 
+PAGE_WORDS = ["one", "two", "three"]
+
+
+def three_page_pdf(path: Path) -> None:
+    """Three text-layer pages, each naming its number, for the page-list option."""
+    from reportlab.lib.pagesizes import letter
+    from reportlab.pdfgen import canvas
+
+    c = canvas.Canvas(str(path), pagesize=letter, invariant=1)
+    for word in PAGE_WORDS:
+        c.setFont("Times-Roman", 14)
+        c.drawString(72, letter[1] - 100, f"This is page {word} of the survey.")
+        c.showPage()
+    c.save()
+
+
 def scanned_pdf(path: Path, image: Image.Image) -> None:
     from reportlab.lib.pagesizes import letter
     from reportlab.lib.utils import ImageReader
@@ -563,6 +579,7 @@ def main() -> int:
     digital_pdf(OUT / "digital.pdf")
     scanned_pdf(OUT / "scanned.pdf", cols)
     locked_pdf(OUT / "locked.pdf")
+    three_page_pdf(OUT / "three-pages.pdf")
     sideways_pdf(OUT / "sideways.pdf", OUT / "rotate-90.pdf")
     rtl_text_pdf(OUT / "rtl-text.pdf")
     vertical_pdf(OUT / "vertical-text.pdf")

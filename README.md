@@ -399,10 +399,11 @@ const pages = isPdf(bytes)
 | `mode`     | `"auto"` | `auto`: the text layer where it passes the checks, OCR elsewhere. `ocr`: always OCR. `text`: the text layer even when the checks fail |
 | `dpi`      | `200`    | Render resolution for OCR                                                                                                             |
 | `imageOcr` | `true`   | On text-layer pages, OCR lines with no text-layer characters (text in images)                                                         |
-| `maxPages` | all      | Read at most this many pages                                                                                                          |
+| `pages`    | all      | Page numbers to read, from 1, in the order given, each once; other pages are not rendered                                             |
+| `maxPages` | all      | Read at most this many pages; with `pages`, the first this many of the list                                                           |
 | `password` | -        | Password of an encrypted PDF                                                                                                          |
 
-The text layer is checked first: invisible text (an OCR layer), broken font maps, right-to-left letters stored in visual order, and runs with no ink under them send the page to OCR. So does a legacy-font layer (Kruti Dev or DevLys for Hindi, Bijoy for Bangla) that stores Latin codes while the page shows another script: the script model checks up to six of its lines against their images (upstream measures about 5 ms a page). A table set sideways, a page turned by its `/Rotate`, and vertical writing are read upright from the text layer; sideways labels inside a page become their own lines. A page that fails comes back with `source: "error"` and the reason in `note`; a file that cannot be opened throws. pdfium runs as WebAssembly (`@embedpdf/pdfium`); a browser fetches its wasm from jsDelivr unless you pass `pdfium: await loadPdfium(wasmBytesOrUrl)`. `isPdf(bytes)` is exported from every entry to route files without loading pdfium. On Node and Bun, set `PPU_INDRA_OCR_PDFIUM_WASM` to a local `pdfium.wasm` path to load it from there instead of `node_modules`.
+The text layer is checked first: invisible text (an OCR layer), broken font maps, right-to-left letters stored in visual order, and runs with no ink under them send the page to OCR. So does a legacy-font layer (Kruti Dev or DevLys for Hindi, Bijoy for Bangla) that stores Latin codes while the page shows another script: the script model checks up to six of its lines against their images (upstream measures about 5 ms a page). A table set sideways, a page turned by its `/Rotate`, and vertical writing are read upright from the text layer; sideways labels inside a page become their own lines. Each returned page carries its PDF page number in `pageNumber`, from 1. A page that fails comes back with `source: "error"` and the reason in `note`; a file that cannot be opened, or a `pages` list with a number outside the PDF or a page listed twice, throws. pdfium runs as WebAssembly (`@embedpdf/pdfium`); a browser fetches its wasm from jsDelivr unless you pass `pdfium: await loadPdfium(wasmBytesOrUrl)`. `isPdf(bytes)` is exported from every entry to route files without loading pdfium. On Node and Bun, set `PPU_INDRA_OCR_PDFIUM_WASM` to a local `pdfium.wasm` path to load it from there instead of `node_modules`.
 
 ## Math
 
@@ -740,7 +741,7 @@ Options of `convertBatch()` / `convertStream()`.
 
 ### `ConvertPdfOptions`
 
-Options of `convertPdf()`: `mode`, `dpi`, `imageOcr`, `maxPages` and `password` (see [PDF Input](#pdf-input)), plus `pdfium`, a module from `loadPdfium()` that is otherwise loaded once and reused. `PDFIUM_VERSION` names the `@embedpdf/pdfium` release the package is tested with.
+Options of `convertPdf()`: `mode`, `dpi`, `imageOcr`, `pages`, `maxPages` and `password` (see [PDF Input](#pdf-input)), plus `pdfium`, a module from `loadPdfium()` that is otherwise loaded once and reused. `countPdfPages(bytes, { password, pdfium })` returns the page count, so several processes can split one PDF with `pages` and merge their results by `pageNumber`. `PDFIUM_VERSION` names the `@embedpdf/pdfium` release the package is tested with.
 
 ### `SessionOptions`
 

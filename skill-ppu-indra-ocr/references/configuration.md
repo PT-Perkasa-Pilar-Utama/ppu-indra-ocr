@@ -112,9 +112,14 @@ with `index` set.
 | `mode`     | `"auto"` | `auto`: text layer where it passes the checks. `ocr`: always OCR. `text`: trust the layer |
 | `dpi`      | `200`    | Render resolution for OCR                                                                 |
 | `imageOcr` | `true`   | On text-layer pages, OCR lines with no layer characters (text in images)                  |
-| `maxPages` | all      | Read at most this many pages (`0`: all)                                                   |
+| `pages`    | all      | Page numbers to read, from 1, in the order given, each once                               |
+| `maxPages` | all      | Read at most this many pages (`0`: all); with `pages`, the first this many of the list    |
 | `password` | -        | Password of an encrypted PDF                                                              |
 | `pdfium`   | shared   | A module from `loadPdfium(wasm?)`; loaded once and reused when left out                   |
+
+Each returned page carries its PDF page number in `pageNumber`. To split one
+PDF between processes, get the count with `countPdfPages(bytes)`, give each
+process its own `pages`, and merge the results by `pageNumber`.
 
 `PDFIUM_VERSION` names the `@embedpdf/pdfium` release the package is tested
 with. A browser fetches that version's wasm from jsDelivr by default.
