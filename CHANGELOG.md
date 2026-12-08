@@ -15,7 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   listed twice throws (#31).
 - `countPdfPages(bytes, { password, pdfium })` in `ppu-indra-ocr/pdf`.
 - Every page `convertPdf` returns carries `pageNumber`, its PDF page number
-  from 1 (type `PdfPage`).
+  from 1 (type `PdfPage`), so `convert --format json` prints it for PDF pages.
+
+### Changed
+
+- `convertPdf` throws on a `maxPages` that is not a whole number from 0. A
+  negative value read no page before, and a fraction was rounded up.
 
 ## [0.3.0] - 2026-11-25
 

@@ -145,12 +145,18 @@ export async function countPdfPages(
   }
 }
 
-/** The 1-based page numbers to read, in order. Throws on a list that does not name pages of the PDF once each. */
+/**
+ * The 1-based page numbers to read, in order. Throws on a list that does not
+ * name pages of the PDF once each, or a maxPages that is not a whole number
+ * from 0.
+ */
 function pageNumbers(
   pages: readonly number[] | undefined,
   maxPages: number | undefined,
   count: number
 ): number[] {
+  if (maxPages !== undefined && !(Number.isInteger(maxPages) && maxPages >= 0))
+    throw new Error(`maxPages must be a whole number from 0, got ${maxPages}`);
   const bad = pages?.find((n) => !Number.isInteger(n) || n < 1 || n > count);
   if (bad !== undefined)
     throw new Error(`pages must be whole numbers from 1 to ${count}, got ${bad}`);
@@ -164,8 +170,8 @@ function pageNumbers(
 /**
  * The pages of a PDF: every page in order, or the `pages` listed. A page that
  * fails comes back with `source: "error"` and the reason in `note`; a file
- * that cannot be opened (not a PDF, corrupt, or locked) or a `pages` list
- * that does not fit the PDF throws.
+ * that cannot be opened (not a PDF, corrupt, or locked), a `pages` list
+ * that does not fit the PDF, or a bad `maxPages` throws.
  */
 export async function convertPdf(
   service: { readonly pipeline: IndraPipeline },
