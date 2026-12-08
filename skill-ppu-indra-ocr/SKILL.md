@@ -81,7 +81,7 @@ type Page = {
   blocks: { label: BlockLabel; bbox: [x0, y0, x1, y1]; text: string }[];
   source: "ocr" | "text" | "hybrid" | "error";
   note: string; // why the page took its path
-  rotation: number; // degrees counter-clockwise the input was turned
+  rotation: number; // degrees the input is turned counter-clockwise from upright (a quarter turn clockwise gives 270)
   skew: number; // degrees of small tilt undone
   timings: Record<string, number>; // ms per stage, with total_ms
 };
