@@ -144,6 +144,9 @@ const pages = isPdf(bytes) ? await convertPdf(service, bytes) : [await service.c
   OCR elsewhere. `"ocr"` always renders and OCRs. `"text"` trusts the layer.
 - A page that fails returns `source: "error"`. A file that is not a PDF, is
   corrupt, or is locked without `password` throws.
+- `pages: [5, 6, 7]` reads only those pages (from 1, each once), and every
+  returned page carries `pageNumber`. With `countPdfPages(bytes)`, several
+  processes can split one PDF and merge by `pageNumber`.
 - In a browser, pdfium's wasm comes from jsDelivr unless the user passes
   `pdfium: await loadPdfium(wasmBytesOrUrl)`.
 

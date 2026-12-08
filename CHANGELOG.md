@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `convertPdf` option `pages`: the page numbers to read, from 1, in the
+  order given. Other pages are not rendered, so several processes can share
+  one PDF. `maxPages` limits the list. A number outside the PDF or a page
+  listed twice throws (#31).
+- `countPdfPages(bytes, { password, pdfium })` in `ppu-indra-ocr/pdf`.
+- Every page `convertPdf` returns carries `pageNumber`, its PDF page number
+  from 1 (type `PdfPage`).
+
 ## [0.3.0] - 2026-11-25
 
 Indra OCR 1.2: new models (Hugging Face tag v1.2.0) and the default code path

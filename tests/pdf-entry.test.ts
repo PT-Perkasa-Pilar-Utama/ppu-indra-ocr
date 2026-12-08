@@ -2,10 +2,12 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "fs";
 import { join } from "path";
 
+import type { WrappedPdfiumModule } from "@embedpdf/pdfium";
+
 import { IndraOcrService } from "../src/index.js";
 import type { IndraPipeline } from "../src/indra/pipeline.js";
 import { item } from "../src/indra/util.js";
-import { convertPdf, isPdf, loadPdfium } from "../src/pdf/index.js";
+import { convertPdf, countPdfPages, isPdf, loadPdfium } from "../src/pdf/index.js";
 import { loadCase, testModelSources } from "./indra/golden.js";
 
 const PAGES = join(import.meta.dir, "fixtures", "pages");
@@ -69,5 +71,53 @@ describe("convertPdf", () => {
     const pages = await convertPdf({ pipeline: failing as IndraPipeline }, pdf("digital.pdf"));
     expect(item(pages, 0).source).toBe("error");
     expect(item(pages, 0).note).toBe("Error: pipeline down");
+    expect(item(pages, 0).pageNumber).toBe(1);
+  });
+});
+
+describe("convertPdf with a page list", () => {
+  const three = pdf("three-pages.pdf");
+  const texts = (pages: { text: string }[]): string[] => pages.map((p) => p.text.trim());
+
+  test("countPdfPages counts the pages", async () => {
+    expect(await countPdfPages(three)).toBe(3);
+  });
+
+  test("renders only the listed pages, in the order given, with their numbers", async () => {
+    const real = await loadPdfium();
+    const loaded: number[] = [];
+    // The real module with FPDF_LoadPage recording the pages pdfium loads.
+    const pdfium: WrappedPdfiumModule = {
+      ...real,
+      FPDF_LoadPage: (doc, index) => {
+        loaded.push(index);
+        return real.FPDF_LoadPage(doc, index);
+      },
+    };
+    const pages = await convertPdf(service, three, { pages: [3, 1], mode: "text", pdfium });
+    expect(loaded).toEqual([2, 0]);
+    expect(pages.map((p) => p.pageNumber)).toEqual([3, 1]);
+    expect(texts(pages)).toEqual([
+      "This is page three of the survey.",
+      "This is page one of the survey.",
+    ]);
+  });
+
+  test("every page carries its number without a list, and maxPages limits a list", async () => {
+    const all = await convertPdf(service, three, { mode: "text" });
+    expect(all.map((p) => p.pageNumber)).toEqual([1, 2, 3]);
+    const capped = await convertPdf(service, three, { pages: [2, 3], maxPages: 1, mode: "text" });
+    expect(capped.map((p) => p.pageNumber)).toEqual([2]);
+    expect(await convertPdf(service, three, { pages: [] })).toEqual([]);
+  });
+
+  test("a list that does not fit the PDF throws before any page is read", async () => {
+    await expect(convertPdf(service, three, { pages: [4] })).rejects.toThrow(
+      "pages must be whole numbers from 1 to 3, got 4"
+    );
+    await expect(convertPdf(service, three, { pages: [1.5] })).rejects.toThrow("got 1.5");
+    await expect(convertPdf(service, three, { pages: [2, 2] })).rejects.toThrow(
+      "pages lists page 2 more than once"
+    );
   });
 });

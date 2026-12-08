@@ -17,6 +17,14 @@
  * const pages = await convertPdf(service, pdfBytes);
  * console.log(pages.map((p) => p.markdown).join("\n\n"));
  * ```
+ *
+ * @example Several processes share one PDF: each reads its own pages.
+ * ```ts
+ * // Worker 2 of 3 reads pages 2, 5, 8, ...
+ * const count = await countPdfPages(pdfBytes);
+ * const mine = Array.from({ length: count }, (_, i) => i + 1).filter((n) => n % 3 === 2);
+ * const pages = await convertPdf(service, pdfBytes, { pages: mine });
+ * ```
  */
 
 import { init } from "@embedpdf/pdfium";
@@ -36,12 +44,25 @@ export { PdfiumDocument, PdfiumPage } from "./pdfium.js";
 export const PDFIUM_VERSION = "2.15.1";
 
 export type ConvertPdfOptions = PdfPageOptions & {
-  /** Read at most this many pages (0: all). */
+  /**
+   * Page numbers to read, from 1, in the order given, each once. Other pages
+   * are not rendered, so several processes can split one PDF (see
+   * countPdfPages) and merge their pages by `pageNumber`. An empty list reads
+   * no page. Default: every page.
+   */
+  pages?: readonly number[];
+  /** Read at most this many pages (0: all); with `pages`, the first this many of the list. */
   maxPages?: number;
   /** Password of an encrypted PDF. */
   password?: string;
   /** A pdfium module from loadPdfium(); loaded once and reused when omitted. */
   pdfium?: WrappedPdfiumModule;
+};
+
+/** One page of a PDF. */
+export type PdfPage = Page & {
+  /** Page number in the PDF, from 1. */
+  pageNumber: number;
 };
 
 let shared: Promise<WrappedPdfiumModule> | undefined;
@@ -77,10 +98,11 @@ async function fetchWasm(url?: string): Promise<ArrayBuffer> {
 }
 
 /** An empty page for one that failed, so one bad page does not end the document. */
-function errorPage(err: unknown): Page {
+function errorPage(err: unknown, pageNumber: number): PdfPage {
   const name = err instanceof Error ? err.name : "Error";
   const message = err instanceof Error ? err.message : String(err);
   return {
+    pageNumber,
     lines: [],
     text: "",
     markdown: "",
@@ -94,36 +116,75 @@ function errorPage(err: unknown): Page {
   };
 }
 
+type OpenOptions = Pick<ConvertPdfOptions, "password" | "pdfium">;
+
+/** Open a PDF; throws when the bytes are not a PDF, are corrupt, or are locked. Close it after use. */
+async function openPdf(
+  bytes: ArrayBuffer | Uint8Array,
+  options: OpenOptions
+): Promise<PdfiumDocument> {
+  if (!isPdf(bytes)) throw new Error("not a PDF: no %PDF- header in the first 1024 bytes");
+  const pdfium = options.pdfium ?? (await (shared ??= loadPdfium()));
+  return new PdfiumDocument(
+    pdfium,
+    bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes),
+    options.password
+  );
+}
+
+/** The number of pages of a PDF; throws as convertPdf does on a file it cannot open. */
+export async function countPdfPages(
+  bytes: ArrayBuffer | Uint8Array,
+  options: OpenOptions = {}
+): Promise<number> {
+  const doc = await openPdf(bytes, options);
+  try {
+    return doc.pageCount;
+  } finally {
+    doc.close();
+  }
+}
+
+/** The 1-based page numbers to read, in order. Throws on a list that does not name pages of the PDF once each. */
+function pageNumbers(
+  pages: readonly number[] | undefined,
+  maxPages: number | undefined,
+  count: number
+): number[] {
+  const bad = pages?.find((n) => !Number.isInteger(n) || n < 1 || n > count);
+  if (bad !== undefined)
+    throw new Error(`pages must be whole numbers from 1 to ${count}, got ${bad}`);
+  // A split that lists a page twice would repeat it in the merged document.
+  const twice = pages?.find((n, at) => pages.indexOf(n) !== at);
+  if (twice !== undefined) throw new Error(`pages lists page ${twice} more than once`);
+  const all = pages ?? Array.from({ length: count }, (_, i) => i + 1);
+  return maxPages ? all.slice(0, maxPages) : [...all];
+}
+
 /**
- * Every page of a PDF, in order. A page that fails comes back with
- * `source: "error"` and the reason in `note`; a file that cannot be opened
- * (not a PDF, corrupt, or locked) throws.
+ * The pages of a PDF: every page in order, or the `pages` listed. A page that
+ * fails comes back with `source: "error"` and the reason in `note`; a file
+ * that cannot be opened (not a PDF, corrupt, or locked) or a `pages` list
+ * that does not fit the PDF throws.
  */
 export async function convertPdf(
   service: { readonly pipeline: IndraPipeline },
   bytes: ArrayBuffer | Uint8Array,
   options: ConvertPdfOptions = {}
-): Promise<Page[]> {
-  if (!isPdf(bytes)) throw new Error("not a PDF: no %PDF- header in the first 1024 bytes");
-  const pdfium = options.pdfium ?? (await (shared ??= loadPdfium()));
-  const doc = new PdfiumDocument(
-    pdfium,
-    bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes),
-    options.password
-  );
+): Promise<PdfPage[]> {
+  const doc = await openPdf(bytes, options);
   try {
-    const n = options.maxPages ? Math.min(doc.pageCount, options.maxPages) : doc.pageCount;
-    const pages: Page[] = [];
-    for (let i = 0; i < n; i++) {
+    const pages: PdfPage[] = [];
+    for (const pageNumber of pageNumbers(options.pages, options.maxPages, doc.pageCount)) {
       try {
-        const page = doc.page(i);
+        const page = doc.page(pageNumber - 1);
         try {
-          pages.push(await pdfPage(service.pipeline, page, options));
+          pages.push({ pageNumber, ...(await pdfPage(service.pipeline, page, options)) });
         } finally {
           page.close();
         }
       } catch (err) {
-        pages.push(errorPage(err));
+        pages.push(errorPage(err, pageNumber));
       }
     }
     return pages;
