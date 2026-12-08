@@ -127,7 +127,7 @@ with. A browser fetches that version's wasm from jsDelivr by default.
 ## CLI flags
 
 `ppu-indra-ocr convert <files...>`: `--format md|text|json`, `--pretty`,
-`--out <dir>`, `--mode auto|ocr|text`, `--dpi`, `--max-pages`, `--password`,
+`--out <dir>`, `--mode auto|ocr|text`, `--dpi`, `--pages 3,1`, `--max-pages`, `--password`,
 `--no-math`, `--keep-furniture`, `--engine`, `--no-image-ocr`, `--model v1.2|v1.1|v3.1`,
 `--no-lm`, `--model-dir`, `--execution-providers`, `--timings`, `--quiet`, `--verbose`. Run `ppu-indra-ocr help`
 for the current list.

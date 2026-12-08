@@ -16,6 +16,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `countPdfPages(bytes, { password, pdfium })` in `ppu-indra-ocr/pdf`.
 - Every page `convertPdf` returns carries `pageNumber`, its PDF page number
   from 1 (type `PdfPage`), so `convert --format json` prints it for PDF pages.
+  A `pages` list or `maxPages` that does not fit the PDF throws
+  `PageSelectionError`.
+- CLI flag `--pages 3,1`: read only these PDF pages.
+- `apps/serve`: `POST /v1/ocr` takes `pages` (a JSON array, or a form field
+  `3,1`), returns `pageNumber` on PDF pages, and answers a list that does not
+  fit the PDF with a `400`.
 
 ### Changed
 

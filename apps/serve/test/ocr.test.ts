@@ -15,6 +15,7 @@ const { shutdownService } = await import("../src/core/service.js");
 
 const image = readFileSync(join(ROOT, "assets", "tilted.png"));
 const pdf = readFileSync(join(ROOT, "tests", "fixtures", "pages", "digital.pdf"));
+const threePages = readFileSync(join(ROOT, "tests", "fixtures", "pages", "three-pages.pdf"));
 const dataUri = `data:image/png;base64,${image.toString("base64")}`;
 
 const json = (body: unknown) =>
@@ -84,6 +85,43 @@ describe("POST /v1/ocr", () => {
       (await app.request("/v1/ocr", upload(pdf, "d.pdf", "application/pdf", { maxPages: "0" })))
         .status
     ).toBe(400);
+  }, 30_000);
+});
+
+describe("POST /v1/ocr with a page list", () => {
+  const numbers = async (res: Response): Promise<number[]> =>
+    (await res.json()).data.pages.map((p: { pageNumber: number }) => p.pageNumber);
+
+  test("reads only the listed pages, as a form field or a JSON array", async () => {
+    const form = await app.request(
+      "/v1/ocr",
+      upload(threePages, "three.pdf", "application/pdf", { pages: "3, 1", mode: "text" })
+    );
+    expect(form.status).toBe(200);
+    expect(await numbers(form)).toEqual([3, 1]);
+    const body = await app.request(
+      "/v1/ocr",
+      json({
+        source: `data:application/pdf;base64,${threePages.toString("base64")}`,
+        pages: [2],
+        mode: "text",
+      })
+    );
+    expect(body.status).toBe(200);
+    expect(await numbers(body)).toEqual([2]);
+  }, 30_000);
+
+  test("a list that is not page numbers, or does not fit the PDF, is 400", async () => {
+    const post = (pages: string) =>
+      app.request("/v1/ocr", upload(threePages, "three.pdf", "application/pdf", { pages }));
+    expect((await post("one")).status).toBe(400);
+    expect((await post("0")).status).toBe(400);
+    const outside = await post("4");
+    expect(outside.status).toBe(400);
+    expect((await outside.json()).data.message).toContain(
+      "pages must be whole numbers from 1 to 3"
+    );
+    expect((await post("2,2")).status).toBe(400);
   }, 30_000);
 });
 

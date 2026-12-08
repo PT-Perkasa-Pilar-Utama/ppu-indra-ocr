@@ -145,10 +145,15 @@ export async function countPdfPages(
   }
 }
 
+/** A `pages` list or `maxPages` that does not fit the PDF: the caller's input, not a failure reading it. */
+export class PageSelectionError extends RangeError {
+  public override readonly name = "PageSelectionError";
+}
+
 /**
- * The 1-based page numbers to read, in order. Throws on a list that does not
- * name pages of the PDF once each, or a maxPages that is not a whole number
- * from 0.
+ * The 1-based page numbers to read, in order. Throws PageSelectionError on a
+ * list that does not name pages of the PDF once each, or a maxPages that is
+ * not a whole number from 0.
  */
 function pageNumbers(
   pages: readonly number[] | undefined,
@@ -156,13 +161,18 @@ function pageNumbers(
   count: number
 ): number[] {
   if (maxPages !== undefined && !(Number.isInteger(maxPages) && maxPages >= 0))
-    throw new Error(`maxPages must be a whole number from 0, got ${maxPages}`);
+    throw new PageSelectionError(`maxPages must be a whole number from 0, got ${maxPages}`);
   const bad = pages?.find((n) => !Number.isInteger(n) || n < 1 || n > count);
   if (bad !== undefined)
-    throw new Error(`pages must be whole numbers from 1 to ${count}, got ${bad}`);
+    throw new PageSelectionError(`pages must be whole numbers from 1 to ${count}, got ${bad}`);
   // A split that lists a page twice would repeat it in the merged document.
-  const twice = pages?.find((n, at) => pages.indexOf(n) !== at);
-  if (twice !== undefined) throw new Error(`pages lists page ${twice} more than once`);
+  const seen = new Set<number>();
+  const twice = pages?.find((n) => {
+    if (seen.has(n)) return true;
+    seen.add(n);
+    return false;
+  });
+  if (twice !== undefined) throw new PageSelectionError(`pages lists page ${twice} more than once`);
   const all = pages ?? Array.from({ length: count }, (_, i) => i + 1);
   return maxPages ? all.slice(0, maxPages) : [...all];
 }
@@ -170,8 +180,8 @@ function pageNumbers(
 /**
  * The pages of a PDF: every page in order, or the `pages` listed. A page that
  * fails comes back with `source: "error"` and the reason in `note`; a file
- * that cannot be opened (not a PDF, corrupt, or locked), a `pages` list
- * that does not fit the PDF, or a bad `maxPages` throws.
+ * that cannot be opened (not a PDF, corrupt, or locked) throws, and a `pages`
+ * list that does not fit the PDF or a bad `maxPages` throws PageSelectionError.
  */
 export async function convertPdf(
   service: { readonly pipeline: IndraPipeline },
