@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-08
+
 ### Added
 
 - `convertPdf` option `pages`: the page numbers to read, from 1, in the
