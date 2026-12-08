@@ -31,7 +31,8 @@ Convert flags:
 PDF flags:
   --mode <m>             auto | ocr | text  (default auto: text layer where sound, OCR elsewhere)
   --dpi <n>              render resolution for OCR (default 200)
-  --max-pages <n>        read at most n pages per PDF
+  --pages <list>         read only these pages, e.g. 3,1 (from 1, in this order, each once)
+  --max-pages <n>        read at most n pages per PDF (with --pages, the first n listed)
   --password <p>         password for encrypted PDFs
   --no-image-ocr         on text-layer pages, do not OCR text inside images
 

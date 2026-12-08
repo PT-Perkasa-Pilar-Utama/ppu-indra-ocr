@@ -24,6 +24,7 @@ export const PARSE_OPTIONS: NonNullable<ParseArgsConfig["options"]> = {
   "keep-furniture": { type: "boolean" },
   dpi: { type: "string" },
   "max-pages": { type: "string" },
+  pages: { type: "string" },
   password: { type: "string" },
   "no-image-ocr": { type: "boolean" },
   engine: { type: "string" },
@@ -75,6 +76,16 @@ function oneOf<T extends string>(
 const ENGINES: readonly ProcessingEngine[] = ["opencv", "canvas-native"];
 const MODES: readonly PdfMode[] = ["auto", "ocr", "text"];
 const FORMATS: readonly OutputFormat[] = ["md", "text", "json"];
+
+/** `--pages 3,1`: page numbers from 1; convertPdf checks them against the PDF. */
+function pageList(values: CliValues): number[] | undefined {
+  const raw = str(values, "pages");
+  if (raw === undefined) return undefined;
+  const pages = raw.split(",").map((p) => Number(p.trim() || NaN));
+  if (!pages.every((n) => Number.isInteger(n) && n >= 1))
+    usageError(`--pages must be page numbers from 1, separated by commas, got "${raw}"`);
+  return pages;
+}
 
 /** Output format; md by default. */
 export function format(values: CliValues): OutputFormat {
@@ -145,11 +156,12 @@ export function buildIndraOptions(values: CliValues): IndraOptions {
 /** The PDF options from parsed flags. */
 export function buildPdfOptions(
   values: CliValues
-): PdfPageOptions & { maxPages?: number; password?: string } {
+): PdfPageOptions & { pages?: number[]; maxPages?: number; password?: string } {
   return {
     mode: oneOf(values, "mode", MODES),
     dpi: num(values, "dpi"),
     imageOcr: !values["no-image-ocr"],
+    pages: pageList(values),
     maxPages: num(values, "max-pages"),
     password: str(values, "password"),
   };
