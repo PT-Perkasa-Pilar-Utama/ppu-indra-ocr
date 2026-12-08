@@ -64,7 +64,11 @@ export type Page = {
   source: PageSource;
   /** Why the page took its path. */
   note: string;
-  /** Degrees counter-clockwise the input was turned. */
+  /**
+   * Degrees the input is already turned counter-clockwise from upright: a
+   * page lying a quarter turn clockwise gives 270. ppu-paddle-ocr counts the
+   * other way (the turn that makes the page upright, 90 for the same page).
+   */
   rotation: number;
   /** Degrees of small tilt undone; boxes are mapped back to the turned page. */
   skew: number;

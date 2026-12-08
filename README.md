@@ -226,7 +226,7 @@ type Page = {
   blocks: { label: BlockLabel; bbox: [x0, y0, x1, y1]; text: string }[];
   source: "ocr" | "text" | "hybrid" | "error"; // text / hybrid: from a PDF text layer
   note: string; // why the page took its path
-  rotation: number; // degrees counter-clockwise the input was turned
+  rotation: number; // degrees the input is turned counter-clockwise from upright (a quarter turn clockwise gives 270)
   skew: number; // degrees of small tilt undone
   timings: Record<string, number>; // milliseconds per stage, with total_ms
 };
@@ -417,7 +417,7 @@ A classifier finds lines that hold math, and an attention decoder reads them as 
 
 ## Orientation and Deskew
 
-There is nothing to compose: `convert()` measures the tilt on a page preview, turns the page upright with `orient.onnx` (90, 180 and 270 degree turns) and straightens tilts up to 45 degrees before detection, on every preset. A half turn, and a page that `orient.onnx` is unsure of but sees as likely sideways, are settled by reading up to eight of the longest lines each way: the turn the recognizers read surest wins. `page.rotation` and `page.skew` report what was undone, and boxes come back in the upright page's pixels. A page set in vertical columns (Chinese, Japanese) is read turned, columns as lines, with `page.vertical` set and boxes on the page as it is. Call `service.orient()` and `service.straighten()` directly when you want those stages alone. For general image preprocessing (grayscale, thresholding, contours), see [ppu-ocv](https://github.com/PT-Perkasa-Pilar-Utama/ppu-ocv).
+There is nothing to compose: `convert()` measures the tilt on a page preview, turns the page upright with `orient.onnx` (90, 180 and 270 degree turns) and straightens tilts up to 45 degrees before detection, on every preset. A half turn, and a page that `orient.onnx` is unsure of but sees as likely sideways, are settled by reading up to eight of the longest lines each way: the turn the recognizers read surest wins. `page.rotation` and `page.skew` report what was undone, and boxes come back in the upright page's pixels. `page.rotation` is how far the page as given is turned counter-clockwise, so a page lying a quarter turn clockwise gives 270. ppu-paddle-ocr counts the other way, as the turn that makes the page upright (90 for the same page), so convert between the two when you use both. A page set in vertical columns (Chinese, Japanese) is read turned, columns as lines, with `page.vertical` set and boxes on the page as it is. Call `service.orient()` and `service.straighten()` directly when you want those stages alone. For general image preprocessing (grayscale, thresholding, contours), see [ppu-ocv](https://github.com/PT-Perkasa-Pilar-Utama/ppu-ocv).
 
 ## Processing Engine
 

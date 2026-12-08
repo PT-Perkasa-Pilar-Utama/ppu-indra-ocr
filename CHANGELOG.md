@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Docs: `page.rotation` names its direction. It is how far the page as given
+  is turned counter-clockwise (a quarter turn clockwise gives 270), the
+  opposite of ppu-paddle-ocr's `rotation`.
+
 ## [0.3.1] - 2026-12-08
 
 ### Added
