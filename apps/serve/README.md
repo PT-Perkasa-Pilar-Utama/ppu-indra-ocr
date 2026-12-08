@@ -72,9 +72,12 @@ The library is a building block; this wraps it as a service you'd be comfortable
   "source": "data:application/pdf;base64,...", // an image or a PDF
   "engine": "opencv", // opencv | canvas-native
   "mode": "auto", // PDFs: auto | ocr | text
+  "pages": [5, 6, 7], // PDFs: only these pages, from 1, in this order
   "maxPages": 10, // PDFs: at most this many pages (capped by MAX_PDF_PAGES)
 }
 ```
+
+A multipart upload takes the same fields as form fields, with `pages` as page numbers separated by commas (`5,6,7`). Each PDF page in the response carries `pageNumber`, so clients that split one PDF between requests can merge the pages in order. A page number outside the PDF, or a page listed twice, is a `400`. `MAX_PDF_PAGES` still caps a `pages` list to its first entries.
 
 A PDF reads its text layer where it can be trusted and OCRs the rest; an image is one page. The batch, stream, and async endpoints take images.
 

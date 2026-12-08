@@ -128,6 +128,7 @@ export async function readSingle(c: Context): Promise<{ image: ArrayBuffer; opts
     const opts = parseOrThrow(multipartOcrOptionsSchema, {
       engine: body["engine"],
       mode: body["mode"],
+      pages: body["pages"],
       maxPages: body["maxPages"],
     });
     return { image, opts };

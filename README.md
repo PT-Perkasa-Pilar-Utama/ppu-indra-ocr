@@ -320,6 +320,7 @@ bunx ppu-indra-ocr models
 | `--format md\|text\|json`, `--out <dir>`                        | `convert`    | Output format; one file per input (`.md`, `.txt`, `.jsonl`) |
 | `--no-math`, `--keep-furniture`, `--engine`, `--timings`        | `convert`    | No math, keep headers and footers, engine, timings          |
 | `--mode auto\|ocr\|text`, `--dpi`, `--max-pages`, `--password`  | PDFs         | Text layer or OCR, render resolution, page cap, password    |
+| `--pages 3,1`                                                   | PDFs         | Read only these pages, from 1, in this order                |
 | `--no-image-ocr`                                                | PDFs         | Skip OCR inside images on text-layer pages                  |
 | `--model v1.2\|v1.1\|v3.1`, `--no-lm`                           | all commands | Model preset; no language models                            |
 | `--model-dir <dir>`, `--execution-providers <list>`             | all commands | Read models from a folder; ONNX providers (e.g. `cuda,cpu`) |

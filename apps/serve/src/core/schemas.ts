@@ -4,10 +4,13 @@ const engine = v.optional(v.picklist(["opencv", "canvas-native"]));
 const mode = v.optional(v.picklist(["auto", "ocr", "text"]));
 const positiveInt = v.pipe(v.number(), v.integer(), v.minValue(1));
 
-/** Per-request options shared by every input shape. `mode` and `maxPages` apply to PDFs. */
+const pages = v.array(positiveInt);
+
+/** Per-request options shared by every input shape. `mode`, `pages` and `maxPages` apply to PDFs. */
 export const ocrOptionsSchema = v.object({
   engine,
   mode,
+  pages: v.optional(pages),
   maxPages: v.optional(positiveInt),
 });
 export type OcrOptions = v.InferOutput<typeof ocrOptionsSchema>;
@@ -19,6 +22,14 @@ const formNumber = v.pipe(v.string(), v.transform(Number), v.number());
 export const multipartOcrOptionsSchema = v.object({
   engine,
   mode,
+  // "3,1": page numbers separated by commas.
+  pages: v.optional(
+    v.pipe(
+      v.string(),
+      v.transform((s) => s.split(",").map((p) => Number(p.trim() || NaN))),
+      pages
+    )
+  ),
   maxPages: v.optional(v.pipe(formNumber, v.integer(), v.minValue(1))),
 });
 
@@ -79,6 +90,10 @@ const stringEnum = (values: readonly string[]) => ({ type: "string" as const, en
 const multipartOptions = {
   engine: stringEnum(["opencv", "canvas-native"]),
   mode: stringEnum(["auto", "ocr", "text"]),
+  pages: {
+    type: "string" as const,
+    description: "PDF page numbers from 1, separated by commas, e.g. 3,1",
+  },
   maxPages: { type: "integer" as const, minimum: 1 },
 };
 const binaryFile = { type: "string" as const, format: "binary" };
@@ -101,6 +116,7 @@ export const multipartDetectSchema = {
 
 const box = v.tuple([v.number(), v.number(), v.number(), v.number()]);
 const pageSchema = v.object({
+  pageNumber: v.optional(v.number()),
   markdown: v.nullable(v.string()),
   text: v.string(),
   lines: v.array(v.object({ box, text: v.string(), conf: v.number() })),

@@ -1,5 +1,5 @@
 import type { BatchItemResult, DetBox, Page, ProcessingEngine } from "ppu-indra-ocr";
-import { convertPdf, isPdf } from "ppu-indra-ocr/pdf";
+import { PageSelectionError, convertPdf, isPdf } from "ppu-indra-ocr/pdf";
 import { config } from "./config.js";
 import { badRequest } from "./errors.js";
 import { resolveSource } from "./input.js";
@@ -21,7 +21,10 @@ export async function runOcr(input: ArrayBuffer, opts: OcrOptions): Promise<OcrR
         convertPdf(svc, input, {
           mode: opts.mode,
           dpi: config.pdfDpi,
+          pages: opts.pages,
           maxPages: Math.min(opts.maxPages ?? config.maxPdfPages, config.maxPdfPages),
+        }).catch((err: unknown) => {
+          throw err instanceof PageSelectionError ? badRequest(err.message) : err;
         })
       )
     : [await queue.run(() => svc.convert(input))];
