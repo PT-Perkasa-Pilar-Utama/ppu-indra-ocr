@@ -23,6 +23,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is turned counter-clockwise (a quarter turn clockwise gives 270), the
   opposite of ppu-paddle-ocr's `rotation`.
 
+### Security
+
+- `bun.lock`: `protobufjs` 7.6.5 -> 7.6.6 (GHSA-85hq-9rm8-3w8q,
+  GHSA-vr58-973w-rrxh), pulled in by `onnxruntime-web`. Only this repo's
+  lockfile changes: `onnxruntime-web` asks for `^7.2.4`, so an install
+  resolves 7.6.6 on its own.
+
 ## [0.3.1] - 2026-12-08
 
 ### Added
