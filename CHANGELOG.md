@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `convert(image, { detLongSide })`: the long side the detector reads the
+  page at, for one call (#35). Dense print whose lines merge into one box at
+  the default 1024 px can read better larger. The turn checks detect at the
+  same side. Callers no longer need to change `pipeline.longSide`, which
+  concurrent `convert()` calls share. `IndraPipeline.page`, `detect` and
+  `pageTurns` take the side as an argument, and `detect` throws a
+  `RangeError` on a side that is not a whole number above 0.
+
 ### Changed
 
 - Docs: `page.rotation` names its direction. It is how far the page as given

@@ -31,6 +31,16 @@ describe("IndraOcrService.convert from image files", () => {
     expect(service.engine).toBe("opencv");
   });
 
+  test("detLongSide reads one call at another detector size", async () => {
+    const png = bytes("tests/fixtures/pages/two-column.png");
+    const want = item(loadCase("two-column").pages, 0).markdown;
+    const same = await service.convert(png, { detLongSide: service.pipeline.longSide });
+    expect(same.markdown).toBe(want);
+    await expect(service.convert(png, { detLongSide: -1 })).rejects.toThrow(
+      "detLongSide must be a whole number above 0, got -1"
+    );
+  });
+
   test("a JPEG stays within token-F1 0.98 of the reference", async () => {
     // Different JPEG decoders (libjpeg-turbo in cv2, the canvas decoder here)
     // give slightly different pixels, so this is not an exact match.

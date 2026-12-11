@@ -72,7 +72,7 @@ describe("readTurn picks the reference's turn", () => {
       const small = preview(gray, p.imageOps);
       const skew = estimateSkew(small, p.imageOps);
       expect(skew).toBeCloseTo(t.skew, 6);
-      expect(await readTurn(p, gray, skew, small, t.p)).toBe(t.k);
+      expect(await readTurn(p, gray, skew, small, t.p, p.longSide)).toBe(t.k);
     },
     60_000
   );

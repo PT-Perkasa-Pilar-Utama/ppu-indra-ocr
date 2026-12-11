@@ -22,7 +22,7 @@ import type {
   RecLine,
   Straightened,
 } from "../indra/types.js";
-import type { BatchOptions, IndraOptions, ProcessingEngine } from "../interface.js";
+import type { BatchOptions, ConvertOptions, IndraOptions, ProcessingEngine } from "../interface.js";
 import type { ModelFile, ModelPreset } from "../model-catalogue.js";
 import {
   BASE_FILES,
@@ -258,8 +258,8 @@ export abstract class BaseIndraOcrService<TCanvas = CoreCanvas> {
   }
 
   /** OCR of one page image: markdown, text, lines and layout blocks. */
-  public async convert(image: ImageInput<TCanvas>): Promise<Page> {
-    return this.pipeline.page(await this.toGray(image));
+  public async convert(image: ImageInput<TCanvas>, options: ConvertOptions = {}): Promise<Page> {
+    return this.pipeline.page(await this.toGray(image), true, options.detLongSide);
   }
 
   /** Convert many images. Results keep the input order. */

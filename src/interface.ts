@@ -71,6 +71,17 @@ export type IndraOptions = {
   verbose?: boolean;
 };
 
+/** Options of one convert() call. */
+export type ConvertOptions = {
+  /**
+   * Long side in pixels the detector reads the page at, for this call only.
+   * Default: the model's `det_long_side` (1024 in every preset). Dense print
+   * whose lines merge into one box at the default can read better larger;
+   * pages with small text still get the adaptive larger pass.
+   */
+  detLongSide?: number;
+};
+
 /** Options of convertBatch and convertStream. */
 export type BatchOptions = {
   /**

@@ -93,6 +93,15 @@ little speed.
 
 WebGPU is not picked by default and is untested with these models.
 
+## `ConvertOptions` (`convert(image, options)`)
+
+| Option        | Default                   | Meaning                                                        |
+| ------------- | ------------------------- | -------------------------------------------------------------- |
+| `detLongSide` | `det_long_side` (1024 px) | Long side the detector reads this page at (a whole number > 0) |
+
+Dense print whose lines merge into one box at 1024 can read better at 1536. A
+larger side on every page reads worse on most scans, so choose it per page.
+
 ## `BatchOptions` (`convertBatch`, `convertStream`)
 
 | Option        | Default | Meaning                                                           |

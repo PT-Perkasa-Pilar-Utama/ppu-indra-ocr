@@ -259,7 +259,8 @@ async function tsrSessions(files: readonly ModelFile[], preset: ModelPreset): Pr
 export async function makePipeline(
   math = false,
   engine: "opencv" | "canvas-native" = "opencv",
-  preset: ModelPreset = "v1.2"
+  preset: ModelPreset = "v1.2",
+  det?: ort.InferenceSession
 ): Promise<IndraPipeline> {
   await ImageProcessor.initRuntime();
   const ops = engine === "opencv" ? opencvImageOps(cv) : tsImageOps;
@@ -280,7 +281,7 @@ export async function makePipeline(
   return new IndraPipeline(
     ort.Tensor,
     {
-      det: await session("det", preset),
+      det: det ?? (await session("det", preset)),
       rec: await session("rec", preset),
       order: await session("order", preset),
       orient: await session("orient", preset),
