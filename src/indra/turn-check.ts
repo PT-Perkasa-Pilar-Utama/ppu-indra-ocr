@@ -22,7 +22,7 @@ const SIDEWAYS_LINES = 8;
 
 /** The pipeline stages the turn checks read lines with. */
 export type LineReader = {
-  detect(gray: Gray): Promise<DetBox[]>;
+  detect(gray: Gray, longSide: number): Promise<DetBox[]>;
   recognize(gray: Gray, boxes: readonly Box[]): Promise<RecLine[]>;
   straighten(gray: Gray, turns: number, skew: number, small?: Gray): Straightened;
 };
@@ -49,18 +49,20 @@ async function meanConf(reader: LineReader, gray: Gray, boxes: readonly Box[]): 
  * counter-clockwise lines turned half round); the reading the recognizers
  * are surest of picks the side. On the counter-clockwise side, a quarter turn
  * (3) and vertical columns (VERTICAL) give the same crops, so orient.onnx,
- * which sees the characters' shape, picks between them.
+ * which sees the characters' shape, picks between them. Lines are detected
+ * with the long side at `longSide`.
  */
 export async function readTurn(
   reader: LineReader,
   gray: Gray,
   skew: number,
   small: Gray,
-  probs: readonly number[]
+  probs: readonly number[],
+  longSide: number
 ): Promise<number> {
   const up = reader.straighten(gray, 0, skew, small).image;
   const ccw = reader.straighten(gray, 3, skew, small).image;
-  const sel = longest(await reader.detect(ccw));
+  const sel = longest(await reader.detect(ccw, longSide));
   const { width: w, height: h } = ccw;
   const cw = rot90(ccw, 2); // the page turned clockwise
   const f = Math.fround;
@@ -68,7 +70,7 @@ export async function readTurn(
   const side = probs.length > VERTICAL && item(probs, VERTICAL) > item(probs, 3) ? VERTICAL : 3;
   // Insertion order breaks ties, as Python's max over a dict: as it stands, clockwise, the side.
   const scores: [number, number][] = [
-    [0, await meanConf(reader, up, longest(await reader.detect(up)))],
+    [0, await meanConf(reader, up, longest(await reader.detect(up, longSide)))],
     [1, await meanConf(reader, cw, selCw)],
     [side, await meanConf(reader, ccw, sel)],
   ];
@@ -77,15 +79,16 @@ export async function readTurn(
   return best[1] > 0 ? best[0] : 0;
 }
 
-/** 2 when the longest lines read surer with the page turned half round than as it stands, else 0. */
+/** 2 when the longest lines (detected at long side `longSide`) read surer with the page turned half round than as it stands, else 0. */
 export async function readHalfTurn(
   reader: LineReader,
   gray: Gray,
   skew: number,
-  small: Gray
+  small: Gray,
+  longSide: number
 ): Promise<number> {
   const conf = async (img: Gray): Promise<number> =>
-    meanConf(reader, img, longest(await reader.detect(img)));
+    meanConf(reader, img, longest(await reader.detect(img, longSide)));
   const up = reader.straighten(gray, 0, skew, small).image;
   const down = reader.straighten(gray, 2, skew, small).image;
   return (await conf(down)) > (await conf(up)) ? 2 : 0;

@@ -729,6 +729,16 @@ A partial map from file role to a source: a URL, a file path (Node/Bun only), or
 | `lm`, `lmCjk`, `lmWorld`                                                                                                                      | `string \| ArrayBuffer` | pinned default | Language models (with `lm`)  |
 | `mathCls`, `mathEnc`, `mathDecInit`, `mathDecStep` or `mathDecStepKv`, `mathMeta`, `mathAccept`, `mathGate`, `mathSpanImg`, `mathSpanImgMeta` | `string \| ArrayBuffer` | pinned default | The math files (with `math`) |
 
+### `ConvertOptions`
+
+Options of one `convert(image, options)` call.
+
+| Property      |   Type   |          Default          | Description                                                                                                                                         |
+| :------------ | :------: | :-----------------------: | :-------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `detLongSide` | `number` | `det_long_side` (1024 px) | Long side in pixels the detector reads the page at, for this call only. Dense print whose lines merge into one box at 1024 can read better at 1536. |
+
+Pages with small text get a second, larger detector pass either way. A larger side on every page reads worse on most scans, so pick it per page: for example, compare the boxes of `service.pipeline.detectAt(gray, side)` at two sides first.
+
 ### `BatchOptions`
 
 Options of `convertBatch()` / `convertStream()`.

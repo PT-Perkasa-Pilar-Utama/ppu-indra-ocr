@@ -144,9 +144,15 @@ export class IndraPipeline {
    * straightened by its row angle (a tilted page could read as turned). Below
    * ORIENT_MIN, a page it sees as likely sideways is settled by reading lines
    * each way (readTurn); a half turn is checked the same way before it is
-   * made, since orient.onnx can turn an upright book scan half round.
+   * made, since orient.onnx can turn an upright book scan half round. Those
+   * lines are detected with the long side at `side`.
    */
-  public async pageTurns(gray: Gray, skew: number, small: Gray): Promise<number> {
+  public async pageTurns(
+    gray: Gray,
+    skew: number,
+    small: Gray,
+    side: number = this.longSide
+  ): Promise<number> {
     const { probs } = await this.orient(
       Math.abs(skew) >= DESKEW_MIN ? rotatePage(small, skew, this.ops) : small
     );
@@ -155,9 +161,9 @@ export class IndraPipeline {
     for (const [i, p] of probs.entries()) if (p > (probs[k] ?? 0)) k = i;
     if ((probs[k] ?? 0) <= ORIENT_MIN) {
       const sideways = (probs[1] ?? 0) + (probs[3] ?? 0) + (probs[VERTICAL] ?? 0);
-      return sideways >= SIDEWAYS_MASS ? readTurn(this, gray, skew, small, probs) : 0;
+      return sideways >= SIDEWAYS_MASS ? readTurn(this, gray, skew, small, probs, side) : 0;
     }
-    return k === 2 ? readHalfTurn(this, gray, skew, small) : k;
+    return k === 2 ? readHalfTurn(this, gray, skew, small, side) : k;
   }
 
   /**
@@ -200,17 +206,20 @@ export class IndraPipeline {
   }
 
   /**
-   * Line boxes (x0, y0, x1, y1, score) in page pixels. Pages with small text
-   * get a second pass at a larger size.
+   * Line boxes (x0, y0, x1, y1, score) in page pixels, from the page resized
+   * to a long side of `side` (the model's det_long_side unless given). Pages
+   * with small text get a second pass at a larger size.
    */
-  public async detect(gray: Gray): Promise<DetBox[]> {
-    let pass = await this.detectAt(gray, this.longSide);
+  public async detect(gray: Gray, side: number = this.longSide): Promise<DetBox[]> {
+    if (!(Number.isInteger(side) && side > 0))
+      throw new RangeError(`detLongSide must be a whole number above 0, got ${side}`);
+    let pass = await this.detectAt(gray, side);
     if (this.adaptive && pass.boxes.length >= 8) {
       const medH = medianF32(pass.boxes.map((b) => Math.fround(b[3] - b[1])));
       if (medH < ADAPTIVE_MIN_H) {
-        const target = (this.longSide * ADAPTIVE_TARGET_H) / Math.max(medH, 1);
+        const target = (side * ADAPTIVE_TARGET_H) / Math.max(medH, 1);
         const ls = Math.floor(Math.trunc(Math.min(ADAPTIVE_MAX_SIDE, target)) / 32) * 32;
-        if (ls > this.longSide) pass = await this.detectAt(gray, ls);
+        if (ls > side) pass = await this.detectAt(gray, ls);
       }
     }
     const { boxes, scale } = pass;
@@ -266,21 +275,21 @@ export class IndraPipeline {
 
   /**
    * OCR of one page image: measure the tilt and the turn on a preview (unless
-   * `turn` is false), turn upright and deskew, detect, recognize, order and
-   * lay out.
+   * `turn` is false), turn upright and deskew, detect (long side `side`),
+   * recognize, order and lay out.
    */
-  public async page(gray: Gray, turn = true): Promise<Page> {
+  public async page(gray: Gray, turn = true, side: number = this.longSide): Promise<Page> {
     let t0 = performance.now();
     const small = preview(gray, this.ops);
     const a = estimateSkew(small, this.ops);
-    const turns = turn ? await this.pageTurns(gray, a, small) : 0;
+    const turns = turn ? await this.pageTurns(gray, a, small, side) : 0;
     const orientMs = performance.now() - t0;
     const t: Record<string, number> = {};
     t0 = performance.now();
     const { image, skew } = this.straighten(gray, turns, a, small);
     t["orient_ms"] = performance.now() - t0;
     t0 = performance.now();
-    const boxes = (await this.detect(image)).map(toBox);
+    const boxes = (await this.detect(image, side)).map(toBox);
     t["det_ms"] = performance.now() - t0;
     t0 = performance.now();
     const vertical = turns === VERTICAL;

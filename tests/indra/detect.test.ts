@@ -8,6 +8,9 @@ import { ImageProcessor, cv } from "ppu-ocv";
 import { opencvImageOps } from "../../src/core/opencv-image-ops.js";
 import { decode, pageToInput } from "../../src/indra/det-post.js";
 import type { ImageOps } from "../../src/indra/image.js";
+import type { IndraPipeline } from "../../src/indra/pipeline.js";
+import { readTurn } from "../../src/indra/turn-check.js";
+import { estimateSkew, preview } from "../../src/indra/upright.js";
 import { floats, item, output } from "../../src/indra/util.js";
 import type { ModelPreset } from "../../src/model-catalogue.js";
 import {
@@ -90,4 +93,53 @@ describe("tiled detection matches the reference", () => {
       for (let k = 0; k < 4; k++) expect(b[k]).toBeCloseTo(item(item(want.boxes, i), k), 2);
     }
   }, 60_000);
+});
+
+describe("a detector long side per call", () => {
+  const sides: number[] = [];
+  let p: IndraPipeline;
+
+  beforeAll(async () => {
+    const s = await session("det", "v1.2");
+    const run = s.run.bind(s);
+    // SAFETY: the real session's run, recording the long side of each detector input.
+    s.run = (async (feeds: ort.InferenceSession.FeedsType) => {
+      const [, , h = 0, w = 0] = feeds["x"]?.dims ?? [];
+      sides.push(Math.max(h, w));
+      return run(feeds);
+    }) as typeof s.run;
+    p = await makePipeline(false, "opencv", "v1.2", s);
+  });
+
+  test("page() detects at the side given, and at det_long_side without one", async () => {
+    const gray = await loadGray("two-column.p0.gray.png");
+    sides.length = 0;
+    await p.page(gray, true, 1536);
+    expect(sides).toEqual([1536]);
+    sides.length = 0;
+    const page = await p.page(gray);
+    expect(sides).toEqual([p.longSide]);
+    expect(page.markdown).toBe(item(loadCase("two-column").pages, 0).markdown);
+  }, 60_000);
+
+  test("the turn check reads its lines at the side given", async () => {
+    const gray = await loadGray("rotated-90.p0.gray.png");
+    const small = preview(gray, ops);
+    sides.length = 0;
+    await readTurn(p, gray, estimateSkew(small, ops), small, [0.05, 0.45, 0, 0.45, 0.05], 1536);
+    expect(sides.length).toBeGreaterThan(0);
+    expect(new Set(sides)).toEqual(new Set([1536]));
+  }, 60_000);
+
+  test("two pages at once keep their own sides", async () => {
+    const gray = await loadGray("two-column.p0.gray.png");
+    const [, page] = await Promise.all([p.page(gray, true, 1536), p.page(gray)]);
+    expect(page.markdown).toBe(item(loadCase("two-column").pages, 0).markdown);
+  }, 60_000);
+
+  test("a side that is not a whole number above 0 throws", async () => {
+    const gray = await loadGray("two-column.p0.gray.png");
+    await expect(p.detect(gray, 0)).rejects.toThrow("detLongSide must be a whole number above 0");
+    await expect(p.detect(gray, 1.5)).rejects.toThrow(RangeError);
+  });
 });

@@ -26,6 +26,7 @@ export type {
 } from "./indra/types.js";
 export type {
   BatchOptions,
+  ConvertOptions,
   IndraOptions,
   ModelSources,
   ProcessingEngine,
