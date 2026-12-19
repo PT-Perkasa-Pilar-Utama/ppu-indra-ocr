@@ -49,8 +49,13 @@ describe("Python's character rules", () => {
   };
 
   test("the sample characters have Python's properties", () => {
-    expect(fx.chars.length).toBeGreaterThan(1000);
-    for (const row of fx.chars) {
+    // Samples that Unicode 15.0 does not assign follow the JS engine (see below).
+    const assigned = fx.chars.filter((row) => {
+      const cp = String(row[0]).codePointAt(0) ?? -1;
+      return fx.assigned_ranges.some(([lo, hi]) => lo <= cp && cp <= hi);
+    });
+    expect(assigned.length).toBeGreaterThan(1000);
+    for (const row of assigned) {
       const c = String(row[0]);
       const at = c.codePointAt(0)?.toString(16);
       const got = {
